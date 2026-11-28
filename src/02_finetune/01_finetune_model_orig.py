@@ -5,7 +5,8 @@ import time
 import torch; 
 
 
-print(f"GPU: {torch.cuda.is_available()}")
+#print(f"GPU: {torch.cuda.is_available()}")
+print(f"XPU: {torch.xpu.is_available()}")
 
 NUM_EPOCHS = 1
 
@@ -36,9 +37,20 @@ NUM_EPOCHS = 1
 # new_model_name = "qwen3-5-2b-finetuned"
 # new_version = "v1"
 
-model_name = "Qwen/Qwen3.5-0.8B"
+# model_name = "Qwen/Qwen3.5-0.8B"
+# version = None
+# new_model_name = "qwen3-5-800m-finetuned"
+# new_version = "v1"
+
+# model_name = "Qwen/Qwen3.5-2B"
+# version = None
+# new_model_name = "qwen3-5-2b-finetuned"
+# new_version = "v1"
+
+
+model_name = "Qwen/Qwen3.5-4B"
 version = None
-new_model_name = "qwen3-5-800m-finetuned"
+new_model_name = "qwen35-4b-finetuned"
 new_version = "v1"
 
 
