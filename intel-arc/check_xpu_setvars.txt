@@ -1,0 +1,77 @@
+check_xpu.py - PyTorch XPU diagnostics
+(No changes are made to the system)
+
+
+========================================================================================
+System / Python
+========================================================================================
+Platform         : Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43
+Python           : 3.13.18 (main, Oct 26 2026, 15:28:14) [GCC 15.2.0]
+Executable       : /home/feri/venv/pytorchxpu-clean/bin/python
+Prefix           : /home/feri/venv/pytorchxpu-clean
+VIRTUAL_ENV      : /home/feri/venv/pytorchxpu-clean
+
+========================================================================================
+Relevant Environment Variables
+========================================================================================
+LD_LIBRARY_PATH             : /opt/intel/oneapi/tcm/1.6/lib:/opt/intel/oneapi/umf/1.2/lib:/opt/intel/oneapi/tcm/1.6/env/../lib:/opt/intel/oneapi/tbb/2023.2/env/../lib/intel64/gcc4.8:/opt/intel/oneapi/mkl/2026.2/lib:/opt/intel/oneapi/libfabric/2.6/lib ... (truncated)
+LIBRARY_PATH                : /opt/intel/oneapi/tcm/1.6/lib:/opt/intel/oneapi/umf/1.2/lib:/opt/intel/oneapi/tcm/1.6/env/../lib:/opt/intel/oneapi/tbb/2023.2/env/../lib/intel64/gcc4.8:/opt/intel/oneapi/mkl/2026.2/lib:/opt/intel/oneapi/ippcp/2026.2/lib/ ... (truncated)
+PATH                        : /opt/intel/oneapi/vtune/2026.7/bin64:/opt/intel/oneapi/mkl/2026.2/bin:/opt/intel/oneapi/libfabric/2.6/bin:/opt/intel/oneapi/dpcpp-ct/2025.3/bin:/opt/intel/oneapi/dev-utilities/2026.2/bin:/opt/intel/oneapi/debugger/2026.2 ... (truncated)
+ONEAPI_DEVICE_SELECTOR      : level_zero:gpu
+SYCL_DEVICE_FILTER          : <unset>
+UR_ADAPTERS_FORCE_LOAD      : <unset>
+ZE_ENABLE_PCI_ID_DEVICE_ORDER: <unset>
+
+========================================================================================
+ctypes library load checks
+========================================================================================
+
+[ze_loader]
+find_library      : <not found>
+ctypes load       : FAIL (libze_loader.so.1) -> libze_loader.so.1: cannot open shared object file: No such file or directory
+ctypes load       : FAIL (libze_loader.so) -> libze_loader.so: cannot open shared object file: No such file or directory
+
+[OpenCL]
+find_library      : libOpenCL.so.1
+ctypes load       : OK (libOpenCL.so.1)
+
+[ur_loader]
+find_library      : libur_loader.so.0
+ctypes load       : OK (libur_loader.so.0)
+
+[sycl]
+find_library      : libsycl.so.9
+ctypes load       : OK (libsycl.so.9)
+
+========================================================================================
+ldconfig cache matches
+========================================================================================
+	libigc.so.2 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libigc.so.2
+	libigc.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libigc.so.1
+	libOpenCL.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libOpenCL.so.1
+
+========================================================================================
+PyTorch / XPU checks
+========================================================================================
+torch.__version__ : 2.15.0+xpu
+torch.version.cuda: None
+has torch.xpu     : True
+torch.xpu.is_available(): False
+torch.xpu.device_count(): 0
+
+========================================================================================
+ldd on torch core library
+========================================================================================
+	libsycl.so.9 => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/../../../../libsycl.so.9 (0x00007e6d69800000)
+	libtorch-xpu-ops-sycltla.so => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/libtorch-xpu-ops-sycltla.so (0x00007e6d67c00000)
+	libmkl_sycl_blas.so.6 => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/../../../../libmkl_sycl_blas.so.6 (0x00007e6d63e00000)
+	libmkl_sycl_dft.so.6 => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/../../../../libmkl_sycl_dft.so.6 (0x00007e6d61a00000)
+	libmkl_sycl_lapack.so.6 => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/../../../../libmkl_sycl_lapack.so.6 (0x00007e6d5fe00000)
+	libur_loader.so.0 => /opt/intel/oneapi/compiler/2026.2/lib/libur_loader.so.0 (0x00007e6d68e06000)
+
+========================================================================================
+Done
+========================================================================================
+If XPU is unavailable, compare output between:
+  1) clean shell (without oneAPI setvars)
+  2) shell after: source /opt/intel/oneapi/setvars.sh

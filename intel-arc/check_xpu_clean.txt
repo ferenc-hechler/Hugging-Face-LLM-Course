@@ -1,0 +1,79 @@
+check_xpu.py - PyTorch XPU diagnostics
+(No changes are made to the system)
+
+
+========================================================================================
+System / Python
+========================================================================================
+Platform         : Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43
+Python           : 3.13.18 (main, Oct 26 2026, 15:28:14) [GCC 15.2.0]
+Executable       : /home/feri/venv/pytorchxpu-clean/bin/python
+Prefix           : /home/feri/venv/pytorchxpu-clean
+VIRTUAL_ENV      : /home/feri/venv/pytorchxpu-clean
+
+========================================================================================
+Relevant Environment Variables
+========================================================================================
+LD_LIBRARY_PATH             : <unset>
+LIBRARY_PATH                : <unset>
+PATH                        : /home/feri/venv/pytorchxpu-clean/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/usr/lib/wsl/lib:/mnt/c/Windows/system32:/mnt/c/Windows:/mnt/c/Windows/System32/Wbem:/mnt/c/Wi ... (truncated)
+ONEAPI_DEVICE_SELECTOR      : level_zero:gpu
+SYCL_DEVICE_FILTER          : <unset>
+UR_ADAPTERS_FORCE_LOAD      : <unset>
+ZE_ENABLE_PCI_ID_DEVICE_ORDER: <unset>
+
+========================================================================================
+ctypes library load checks
+========================================================================================
+
+[ze_loader]
+find_library      : <not found>
+ctypes load       : FAIL (libze_loader.so.1) -> libze_loader.so.1: cannot open shared object file: No such file or directory
+ctypes load       : FAIL (libze_loader.so) -> libze_loader.so: cannot open shared object file: No such file or directory
+
+[OpenCL]
+find_library      : libOpenCL.so.1
+ctypes load       : OK (libOpenCL.so.1)
+
+[ur_loader]
+find_library      : <not found>
+ctypes load       : FAIL (libur_loader.so.0) -> libur_loader.so.0: cannot open shared object file: No such file or directory
+ctypes load       : FAIL (libur_loader.so) -> libur_loader.so: cannot open shared object file: No such file or directory
+
+[sycl]
+find_library      : <not found>
+ctypes load       : FAIL (libsycl.so.9) -> libsycl.so.9: cannot open shared object file: No such file or directory
+ctypes load       : FAIL (libsycl.so) -> libsycl.so: cannot open shared object file: No such file or directory
+
+========================================================================================
+ldconfig cache matches
+========================================================================================
+	libigc.so.2 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libigc.so.2
+	libigc.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libigc.so.1
+	libOpenCL.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libOpenCL.so.1
+
+========================================================================================
+PyTorch / XPU checks
+========================================================================================
+torch.__version__ : 2.15.0+xpu
+torch.version.cuda: None
+has torch.xpu     : True
+torch.xpu.is_available(): False
+torch.xpu.device_count(): 0
+
+========================================================================================
+ldd on torch core library
+========================================================================================
+	libsycl.so.9 => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/../../../../libsycl.so.9 (0x0000725c09000000)
+	libtorch-xpu-ops-sycltla.so => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/libtorch-xpu-ops-sycltla.so (0x0000725c07400000)
+	libmkl_sycl_blas.so.6 => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/../../../../libmkl_sycl_blas.so.6 (0x0000725c03600000)
+	libmkl_sycl_dft.so.6 => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/../../../../libmkl_sycl_dft.so.6 (0x0000725c01200000)
+	libmkl_sycl_lapack.so.6 => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/../../../../libmkl_sycl_lapack.so.6 (0x0000725bff600000)
+	libur_loader.so.0 => /home/feri/venv/pytorchxpu-clean/lib/python3.13/site-packages/torch/lib/../../../../libur_loader.so.0 (0x0000725bf7200000)
+
+========================================================================================
+Done
+========================================================================================
+If XPU is unavailable, compare output between:
+  1) clean shell (without oneAPI setvars)
+  2) shell after: source /opt/intel/oneapi/setvars.sh
