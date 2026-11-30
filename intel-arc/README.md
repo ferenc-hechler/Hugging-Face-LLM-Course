@@ -2,24 +2,44 @@
 
 # Docker command Windows
 
-```
-$ ls -la /dev/dri
-
-  total 0
-  drwxr-xr-x  2 root root         80 Nov 30 10:35 .
-  drwxr-xr-x 15 root root       3860 Nov 30 10:53 ..
-  crw-rw----  1 root video  226,   0 Nov 30 10:39 card0
-  crw-rw----  1 root render 226, 128 Nov 30 10:39 renderD128
-```
+## pass through graphic card
 
 ```
-$ getent group video render
-
-  video:x:44:feri
-  render:x:990:
+docker run -it --rm \
+    --device /dev/dxg \
+    --device /dev/dri \
+    -v /usr/lib/wsl:/usr/lib/wsl \
+    --ipc=host \
+    intel/intel-extension-for-pytorch:2.8.10-xpu \
+    python -c "import torch; print('Name:', torch.xpu.get_device_name(0)); x = torch.ones((2, 2), device='xpu'); print((x + 2).cpu())"
 ```
 
---> groupadd 44 990
+Output:
+    
+```
+Name: Intel(R) Graphics [0xe211]
+tensor([[3., 3.],
+        [3., 3.]])
+```
+        
+## start docker model server
+
+```
+docker run  --rm \
+    --device /dev/dxg \
+    --device /dev/dri \
+    -v /usr/lib/wsl:/usr/lib/wsl \
+    --ipc=host \
+    --shm-size 1g \
+    -p 8080:80 \
+    -v ~/.cache/huggingface:/data \
+    ghcr.io/huggingface/text-generation-inference:latest \
+    ghcr.io/huggingface/text-generation-inference:3.3.7-intel-xpu \
+    --model-id HuggingFaceTB/SmolLM2-360M-Instruct \
+    --cuda-graphs 0
+```
+
+
 
 ```
 docker run --device /dev/dri ^
@@ -74,6 +94,47 @@ docker run --rm --privileged --cap-add=sys_nice \
     -v /dev/dri/card0:/dev/dri/renderD128 \
     intel/intel-extension-for-pytorch:2.8.10-xpu \
     python -c "import torch; print(torch.xpu.is_available())"
+
+
+docker run --rm --privileged --cap-add=sys_nice \
+    --device /dev/dri \
+    --ipc=host \
+    -v /dev/dri/card0:/dev/dri/card0 \
+    -v /dev/dri/card0:/dev/dri/renderD128 \
+    intel/intel-extension-for-pytorch:2.6.10-xpu \
+    python -c "import torch; print(torch.xpu.is_available())"
+
+
+docker run -it --rm --privileged --cap-add=sys_nice \
+    --device /dev/dri \
+    --group-add 44 \
+    --group-add 990 \
+    --ipc=host \
+    -v /dev/dri/by-path:/dev/dri/by-path \
+    intel/intel-extension-for-pytorch:2.6.10-xpu \
+    /bin/bash
+
+docker run -it --rm \
+    --device /dev/dri \
+    --group-add "$(getent group video | cut -d: -f3)" \
+    --group-add "$(getent group render | cut -d: -f3)" \
+    --ipc=host \
+    intel/intel-extension-for-pytorch:2.6.10-xpu \
+    /bin/bash
+
+--------------------------------------------------------
+# WIP
+docker run -it --rm \
+    --device /dev/dxg \
+    --device /dev/dri \
+    --ipc=host \
+    intel/intel-extension-for-pytorch:2.6.10-xpu \
+    /bin/bash
+
+  unset LD_LIBRARY_PATH
+  unset LIBRARY_PATH
+  export ONEAPI_DEVICE_SELECTOR=level_zero:gpu
+  python -c "import torch; print(torch.xpu.is_available(), torch.xpu.device_count())"
 
 ```
 
