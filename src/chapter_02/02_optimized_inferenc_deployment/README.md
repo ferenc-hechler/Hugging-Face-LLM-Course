@@ -261,3 +261,39 @@ build-x64-windows-sycl-release\bin\llama-server.exe ^
     --n-gpu-layers 1
 ```
 
+## Start gemma4 26b with llama.cpp
+
+```
+erzeuge einen llama.ccp llama-server aufruf um ein gemma4 Modell 26B zu starten 
+mit einem möglichst großen Context (256k). 
+llama.cpp wurde für Intel Arc Pro B60 (SYCL) compiliert. 
+Ein Beispielaufruf des SMOL Modells sieht so aus:
+
+[...] siehe oben [...]
+```
+
+Response:
+
+Wichtige Parameter & VRAM-Hinweise für 256k auf der Arc Pro B60
+
+- Kontext & Parallelität (-c 262144 -np 1): 262144 ist das volle 256K-Kontextfenster von Gemma 4 26B. Mit -np 1 bleibt der KV-Cache auf einen einzigen Slot beschränkt, was bei großen Kontexten deutlich Speicher spart.   
+- Offload, Flash Attention & KV-Cache (-ngl 99 -fa on -ctk q8_0 -ctv q8_0): -ngl 99 lagert alle unterstützten Layer auf die GPU aus. Flash Attention (-fa on) und quantisierter KV-Cache (q8_0) reduzieren Speicherbedarf und Bandbreitenlast bei langen Kontexten.   
+- 24 GB VRAM Limit bei 256k: Eine 4-Bit-Variante (UD-Q4_K_M / Q4_K_M) belegt bereits rund 15,5–16 GB; größere Quantisierungen wie Q8_0 (~26,9 GB) passen nicht in 24 GB VRAM. Falls bei 262144 Tokens der VRAM auf einer einzelnen Arc Pro B60 knapp wird oder ein Display mitläuft:   
+  - -c schrittweise senken (z. B. auf 131072 oder 65536), bis es stabil und flott läuft.
+  - Alternativ ein schmaleres 4-Bit-Quant wie IQ4_XS (~14,2 GB) oder Q4_K_S (~15,8 GB) nutzen.   
+- Empfohlene Sampling-Werte für Gemma 4: Falls du die Parameter server- oder clientseitig setzt, empfiehlt Google für Gemma 4 temperature=1.0, top_p=0.95 und top_k=64.   
+
+```
+curl -L -O https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/main/gemma-4-26B-A4B-it-UD-Q4_K_M.gguf
+
+build-x64-windows-sycl-release\bin\llama-server.exe ^
+    -m gemma-4-26B-A4B-it-UD-Q4_K_M.gguf ^
+    --host 0.0.0.0 ^
+    --port 8080 ^
+    -c 262144 ^
+    -np 1 ^
+    -ngl 99 ^
+    -fa on ^
+    -ctk q8_0 ^
+    -ctv q8_0
+```
