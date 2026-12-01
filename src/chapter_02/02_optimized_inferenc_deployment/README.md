@@ -218,3 +218,46 @@ clinfo -ls
 * `sycl-ls` gibt eine Liste erkannter Geräte (z. B. `level_zero:gpu`, `opencl:gpu` oder `opencl:cpu`) aus.
 
 
+# Windows build llama.cpp
+
+## Instal OneAPI
+
+https://www.intel.com/content/www/us/en/developer/tools/oneapi/oneapi-toolkit-download.html
+
+## clone llama.cpp
+
+## configure build
+
+### set oneAPI env 
+
+start "Intel oneAPI command Prompt for Intel 64 for Visual Studio 2026"
+
+or set vars using
+
+```
+"C:\Program Files (x86)\Intel\oneAPI\setvars.bat" intel64 vs2026
+```
+
+### configure cmake
+
+```
+cmake --preset x64-windows-sycl-release
+```
+
+```
+cmake --build build-x64-windows-sycl-release --config Release -j
+```
+
+## Start llama.cpp server
+
+```
+curl -L -O https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/blob/main/smollm2-1.7b-instruct-q4_k_m.gguf
+
+build-x64-windows-sycl-release\bin\llama-server.exe ^
+    -m  smollm2-1.7b-instruct-q4_k_m.gguf ^
+    --host 0.0.0.0 ^
+    --port 8080 ^
+    -c 4096 ^
+    --n-gpu-layers 1
+```
+
