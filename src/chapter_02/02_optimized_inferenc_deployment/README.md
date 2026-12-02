@@ -297,3 +297,37 @@ build-x64-windows-sycl-release\bin\llama-server.exe ^
     -ctk q8_0 ^
     -ctv q8_0
 ```
+
+
+# llama.cpp with Vulkan
+
+## Install Vulkan SDK
+
+https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md#vulkan
+
+## configure build
+
+```
+rmdir /s /q build-x64-windows-vulkan-release
+mkdir C:\b\vk
+
+cmake -S C:\Users\micro\source\repos\llama.cpp -B C:\b\vk -DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build C:\b\vk --config Release -j
+```
+
+## start llama.cpp server
+
+```
+C:\b\vk\bin\Release\llama-server.exe ^
+    -m C:\Users\micro\source\repos\llama.cpp\gemma-4-26B-A4B-it-UD-Q4_K_M.gguf ^
+    --host 0.0.0.0 ^
+    --port 8080 ^
+    -c 4096 ^
+    -np 1 ^
+    -ngl 99 ^
+    -fa on ^
+    -ctk q8_0 ^
+    -ctv q8_0 ^
+    -lv 4
+ ```
+ 
