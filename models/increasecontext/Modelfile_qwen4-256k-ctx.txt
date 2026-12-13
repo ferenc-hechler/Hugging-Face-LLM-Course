@@ -1,0 +1,3 @@
+FROM qwen4
+PARAMETER num_predict -1
+PARAMETER num_ctx 262144

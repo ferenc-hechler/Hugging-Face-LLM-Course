@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Giraffe — Three.js</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Georgia,serif}
+  #ui{position:fixed;left:14px;top:12px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);user-select:none}
+  #ui h1{font-size:20px;margin:0 0 4px}
+  #ui p{font-size:12px;margin:0;opacity:.85}
+  #ctl{position:fixed;left:14px;bottom:14px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);font-size:13px}
+  #ctl input{vertical-align:middle}
+  button{background:rgba(0,0,0,.4);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:4px;padding:2px 10px;cursor:pointer}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+<div id="ui"><h1>Giraffa camelopardalis</h1><p>drag to orbit &middot; scroll to zoom &middot; space = pause</p></div>
+<div id="ctl">speed <input id="spd" type="range" min="0" max="2.5" step="0.05" value="0.9"> <span id="spdv">0.90</span> m/s &nbsp;<button
+id="pause">pause</button></div>
+<script>
+if(!window.THREE){document.body.innerHTML='<p style="color:#fff;padding:2em">Could not load Three.js from CDN — check your internet connection.</p>';throw new
+Error('no three');}
+
+// ---------------------------------------------------------------- basics
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+document.body.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0xd7e3ea,50,260);
+const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,800);
+camera.position.set(6,3.4,9);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.maxPolarAngle=Math.PI*0.495; controls.minDistance=3; controls.maxDistance=60;
+
+// sky dome
+{
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(420,24,12),new THREE.ShaderMaterial({
+    side:THREE.BackSide,fog:false,depthWrite:false,
+    uniforms:{top:{value:new THREE.Color(0x6fa8d8)},bot:{value:new THREE.Color(0xe8ecec)}},
+    vertexShader:'varying vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform vec3 top;uniform vec3 bot;varying vec3 wp;void main(){float h=clamp(normalize(wp).y*1.6+.12,0.,1.);gl_FragColor=vec4(mix(bot,top,pow(h,.8),1.),1.);}'
+  }));
+  scene.add(sky);
+}
+
+// lights
+scene.add(new THREE.HemisphereLight(0xbdd4ee,0x9a8a5a,0.85));
+const sun=new THREE.DirectionalLight(0xfff2dd,1.15);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+const sc=sun.shadow.camera; sc.left=-14;sc.right=14;sc.top=14;sc.bottom=-14;sc.near=1;sc.far=90;
+sun.shadow.bias=-0.0006;
+scene.add(sun); scene.add(sun.target);
+
+// ---------------------------------------------------------------- textures
+function giraffeSkin(){
+  const c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d');
+  const bg=g.createLinearGradient(0,0,0,1024);bg.addColorStop(0,'#e9d6a6');bg.addColorStop(1,'#e0c48c');
+  g.fillStyle=bg;g.fillRect(0,0,1024,1024);
+  const browns=['#7a4a22','#6d3f1a','#85512a','#5e3517','#8f5a2e'];
+  const patch=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();const n=9+Math.floor(Math.random()*4);
+    for(let k=0;k<=n;k++){const a=k/n*Math.PI*2,rr=r*(0.68+Math.random()*0.55);
+      const px=x+Math.cos(a)*rr*1.15,py=y+Math.sin(a)*rr;
+      k?g.lineTo(px,py):g.moveTo(px,py);}g.closePath();g.fill();};
+  for(let ry=0;ry<9;ry++)for(let rx=0;rx<8;rx++){
+    if(Math.random()<0.12)continue;
+    const x=(rx+0.5)*128+(ry%2?64:0)+(Math.random()-0.5)*60;
+    const y=(ry+0.5)*118+(Math.random()-0.5)*55;
+    patch(x,y,42+Math.random()*34,browns[Math.floor(Math.random()*browns.length)]);
+  }
+  g.globalAlpha=0.06;
+  for(let i=0;i<4500;i++){g.fillStyle=Math.random()<0.5?'#000':'#fff';g.fillRect(Math.random()*1024,Math.random()*1024,2,2);}
+  g.globalAlpha=1;
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;return t;
+}
+function legSkin(){ // cream up top fading into dark "socks"
+  const c=document.createElement('canvas');c.width=64;c.height=256;const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,256);
+  gr.addColorStop(0,'#e6d2a2');gr.addColorStop(0.55,'#dcbf8b');
+  gr.addColorStop(0.72,'#4a2f1a');gr.addColorStop(1,'#2e1d10');
+  g.fillStyle=gr;g.fillRect(0,0,64,256);
+  g.globalAlpha=0.15;g.fillStyle='#5e3517';
+  for(let i=0;i<40;i++)g.fillRect(Math.random()*64,Math.random()*150,6,8);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;return t;
+}
+function groundTex(){
+  const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');
+  g.fillStyle='#a89a62';g.fillRect(0,0,512,512);
+  const cols=['#96925a','#b3a46c','#8a8f52','#c2b37a','#7d834b'];
+  for(let i=0;i<2600;i++){g.fillStyle=cols[i%5];g.globalAlpha=0.25+Math.random()*0.3;
+    g.beginPath();g.ellipse(Math.random()*512,Math.random()*512,3+Math.random()*14,2+Math.random()*7,Math.random()*3,0,7);g.fill();}
+  g.globalAlpha=1;
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(60,60);t.encoding=THREE.sRGBEncoding;return t;
+}
+const skinTex=giraffeSkin(),legTex=legSkin();
+const skinMat=new THREE.MeshStandardMaterial({map:skinTex,roughness:0.95});
+const legMat =new THREE.MeshStandardMaterial({map:legTex, roughness:0.95});
+const darkMat=new THREE.MeshStandardMaterial({color:0x2b1c10,roughness:0.9});
+const hoofMat=new THREE.MeshStandardMaterial({color:0x241a12,roughness:0.6});
+
+// ---------------------------------------------------------------- geometry helper
+function taperedTube(curve,tub,rad,radialFn){
+  const frames=curve.computeFrenetFrames(tub,false);
+  const pos=[],nor=[],uv=[],idx=[];
+  for(let i=0;i<=tub;i++){
+    const t=i/tub,P=curve.getPointAt(t),N=frames.normals[i],B=frames.binormals[i],r=radialFn(t);
+    for(let j=0;j<=rad;j++){
+      const a=j/rad*Math.PI*2,s=Math.sin(a),co=Math.cos(a);
+      const nx=N.x*co+B.x*s,ny=N.y*co+B.y*s,nz=N.z*co+B.z*s;
+      pos.push(P.x+r*nx,P.y+r*ny,P.z+r*nz);nor.push(nx,ny,nz);uv.push(j/rad,t);
+    }
+  }
+  for(let i=0;i<tub;i++)for(let j=0;j<rad;j++){
+    const a=i*(rad+1)+j,b=a+rad+1;
+    idx.push(a,b,a+1,b,b+1,a+1);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);return geo;
+}
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+// ---------------------------------------------------------------- the giraffe
+const giraffe=new THREE.Group();scene.add(giraffe);
+const torso=new THREE.Group();torso.position.y=3.02;giraffe.add(torso);
+
+function mesh(geo,mat,parent){const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+
+// body mass
+{
+  const body=mesh(new THREE.SphereGeometry(1,28,20),skinMat,torso);
+  body.scale.set(0.5,0.62,1.02);
+  const chest=mesh(new THREE.SphereGeometry(1,20,14),skinMat,torso);
+  chest.scale.set(0.33,0.4,0.32);chest.position.set(0,-0.24,0.66);
+  const rump=mesh(new THREE.SphereGeometry(1,20,14),skinMat,torso);
+  rump.scale.set(0.42,0.52,0.36);rump.position.set(0,-0.04,-0.82);
+}
+
+// neck + mane
+const neckG=new THREE.Group();neckG.position.set(0,0.34,0.52);torso.add(neckG);
+{
+  const curve=new THREE.CatmullRomCurve3([V3(0,0,-0.05),V3(0,0.6,0.1),V3(0,1.25,0.3),V3(0,1.8,0.52),V3(0,2.08,0.62)]);
+  mesh(taperedTube(curve,24,10,t=>0.34-0.2*t),skinMat,neckG);
+  // mane ridge along the back of the neck
+  for(let i=0;i<11;i++){
+    const t=0.12+0.85*(i/10),p=curve.getPointAt(t);
+    const tuft=mesh(new THREE.SphereGeometry(0.055,8,6),darkMat,neckG);
+    tuft.scale.set(0.5,1,1.6);tuft.position.set(p.x,p.y,p.z-(0.33-0.2*t)-0.02);
+  }
+}
+
+// head
+const headG=new THREE.Group();headG.position.set(0,2.08,0.62);neckG.add(headG);
+const eyes=[];
+{
+  const curve=new THREE.CatmullRomCurve3([V3(0,0.02,-0.14),V3(0,0.02,0.18),V3(0,-0.02,0.45),V3(0,-0.03,0.62)]);
+  mesh(taperedTube(curve,16,12,t=>0.17-0.06*t),skinMat,headG);
+  const jaw=mesh(new THREE.SphereGeometry(1,14,10),darkMat,headG);
+  jaw.scale.set(0.085,0.06,0.3);jaw.position.set(0,-0.1,0.28);
+  for(const s of [-1,1]){
+    const eye=mesh(new THREE.SphereGeometry(0.05,12,10),new THREE.MeshStandardMaterial({color:0x120c07,roughness:0.25}),headG);
+    eye.position.set(s*0.135,0.05,0.16);eyes.push(eye);
+    const nos=mesh(new THREE.SphereGeometry(0.028,8,6),darkMat,headG);
+    nos.position.set(s*0.05,0.0,0.6);
+    // ossicone
+    const oss=new THREE.Group();oss.position.set(s*0.065,0.18,0.02);headG.add(oss);
+    mesh(new THREE.CylinderGeometry(0.02,0.026,0.17,8),skinMat,oss).position.y=0.085;
+    mesh(new THREE.SphereGeometry(0.042,10,8),darkMat,oss).position.y=0.19;
+  }
+}
+// ears (pivot groups for twitch)
+const ears=[];
+for(const s of [-1,1]){
+  const piv=new THREE.Group();piv.position.set(s*0.15,0.14,-0.04);headG.add(piv);
+  const ear=mesh(new THREE.SphereGeometry(1,12,8),skinMat,piv);
+  ear.scale.set(0.13,0.05,0.07);ear.position.x=s*0.1;ear.rotation.z=s*-0.5;
+  const inner=mesh(new THREE.SphereGeometry(1,10,6),darkMat,piv);
+  inner.scale.set(0.09,0.035,0.045);inner.position.set(s*0.1,0.02,-0.015);inner.rotation.z=s*-0.5;
+  ears.push(piv);
+}
+
+// legs — 2-bone IK
+const L1=1.38,L2=1.42,HOOF=0.14,STRIDE=1.15,LIFT=0.17;
+const legs=[];
+function makeLeg(hx,hy,hz,phase,bendDir,front){
+  const root=new THREE.Group();root.position.set(hx,hy,hz);torso.add(root);
+  mesh(taperedTube(new THREE.LineCurve3(V3(0,0.05,0),V3(0,-L1,0)),6,10,t=>(front?0.1:0.11)-0.04*t),legMat,root);
+  const knee=new THREE.Group();knee.position.y=-L1;root.add(knee);
+  mesh(new THREE.SphereGeometry(0.07,10,8),darkMat,knee);
+  mesh(taperedTube(new THREE.LineCurve3(V3(0,0.02,0),V3(0,-L2,0)),6,8,t=>0.055-0.015*t),legMat,knee);
+  const hoof=mesh(new THREE.CylinderGeometry(0.085,0.095,HOOF,10),hoofMat,knee);
+  hoof.position.y=-L2-HOOF/2;
+  legs.push({root,knee,hoof,phase,bendDir,front});
+}
+makeLeg( 0.30,-0.25, 0.55, 0.5,-1,true );  // front right
+makeLeg(-0.30,-0.25, 0.55, 0.0,-1,false);  // front left  (pace pair)
+makeLeg( 0.33,-0.22,-0.75, 0.0,-1,false);  // hind right  (pace pair)
+makeLeg(-0.33,-0.22,-0.75, 0.5,-1,true );  // hind left
+
+// tail
+const tailSegs=[];
+{
+  let parent=torso;
+  const lens=[0.32,0.3,0.26];
+  for(let i=0;i<3;i++){
+    const piv=new THREE.Group();piv.position.set(0,i?0:-0.02,i?0:-1.02);parent.add(piv);
+    const seg=mesh(taperedTube(new THREE.LineCurve3(V3(0,0,0),V3(0,-lens[i],0)),4,8,t=>0.035-0.01*t),legMat,piv);
+    piv.rotation.x=0.15;tailSegs.push(piv);parent=piv;
+    const end=new THREE.Group();end.position.y=-lens[i];parent.children.push(end); // dummy
+  }
+  const tuft=mesh(new THREE.SphereGeometry(0.07,10,8),darkMat,parent);
+  tuft.scale.set(0.8,1.5,0.8);
+}
+
+giraffe.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+giraffe.scale.setScalar(0.94);
+
+// chest anchor for the camera target
+const chestAnchor=new THREE.Object3D();chestAnchor.position.set(0,0.4,0);torso.add(chestAnchor);
+
+// ---------------------------------------------------------------- environment
+const R_PATH=42;
+{
+  const ground=new THREE.Mesh(new THREE.CircleGeometry(320,48),new THREE.MeshStandardMaterial({map:groundTex(),roughness:1}));
+  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+}
+// acacia trees
+{
+  const trunkMat=new THREE.MeshStandardMaterial({color:0x6b4a33,roughness:1});
+  const leafMat=new THREE.MeshStandardMaterial({color:0x4a6b33,roughness:1});
+  const leafMat2=new THREE.MeshStandardMaterial({color:0x597a3a,roughness:1});
+  const acacia=()=>{
+    const t=new THREE.Group();
+    const trunk=mesh(new THREE.CylinderGeometry(0.14,0.3,3.2,8),trunkMat,t);trunk.position.y=1.6;trunk.rotation.z=(Math.random()-0.5)*0.25;
+    for(let i=0;i<4;i++){
+      const c=mesh(new THREE.SphereGeometry(1,12,8),Math.random()<0.5?leafMat:leafMat2,t);
+      c.scale.set(2.2+Math.random()*1.4,0.42,1.8+Math.random()*1.2);
+      c.position.set((Math.random()-0.5)*2.4,3.3+Math.random()*0.5,(Math.random()-0.5)*2.0);
+    }
+    return t;
+  };
+  for(let i=0;i<26;i++){
+    const a=Math.random()*Math.PI*2,r=R_PATH+(Math.random()<0.5?-1:1)*(6+Math.random()*80);
+    const t=acacia();t.position.set(Math.sin(a)*r,0,Math.cos(a)*r);
+    t.scale.setScalar(0.8+Math.random()*0.9);t.rotation.y=Math.random()*7;scene.add(t);
+  }
+  const rockMat=new THREE.MeshStandardMaterial({color:0x8d8578,roughness:1});
+  for(let i=0;i<22;i++){
+    const a=Math.random()*Math.PI*2,r=R_PATH+(Math.random()-0.5)*120;
+    const rock=mesh(new THREE.DodecahedronGeometry(0.3+Math.random()*0.8,0),rockMat,scene);
+    rock.position.set(Math.sin(a)*r,0.15,Math.cos(a)*r);
+    rock.scale.y=0.6;rock.rotation.set(Math.random(),Math.random()*7,Math.random());
+  }
+  const blade=new THREE.ConeGeometry(0.14,0.55,5);blade.translate(0,0.27,0);
+  const grass=new THREE.InstancedMesh(blade,new THREE.MeshStandardMaterial({color:0x9a9457,roughness:1}),350);
+  const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new THREE.Vector3(),P=new THREE.Vector3();
+  for(let i=0;i<350;i++){
+    const a=Math.random()*Math.PI*2,r=R_PATH+(Math.random()-0.5)*160;
+    P.set(Math.sin(a)*r,0,Math.cos(a)*r);Q.setFromAxisAngle(V3(0,1,0),Math.random()*7);
+    const s=0.5+Math.random();S.set(s,s,s);M.compose(P,Q,S);grass.setMatrixAt(i,M);
+  }
+  scene.add(grass);
+  // distant haze hills
+  const hillMat=new THREE.MeshBasicMaterial({color:0x9fb39a,fog:false});
+  for(let i=0;i<10;i++){
+    const a=i/10*Math.PI*2+Math.random()*0.5;
+    const h=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),hillMat);
+    h.scale.set(70+Math.random()*50,14+Math.random()*12,50);
+    h.position.set(Math.sin(a)*330,-4,Math.cos(a)*330);scene.add(h);
+  }
+}
+
+// ---------------------------------------------------------------- animation state
+let speed=0.9,paused=false,walkT=0,ang=0,motion=0;
+let npitch=0,npitchT=0,nyaw=0,nyawT=0,earK=0,earV=0,tailFlick=0;
+let nextAction=4,actionHold=0,blinkT=2+Math.random()*4,blink=0;
+const spd=document.getElementById('spd');
+spd.oninput=()=>{speed=+spd.value;document.getElementById('spdv').textContent=speed.toFixed(2);};
+document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'resume':'pause';};
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();paused=!paused;document.querySelector('#ctl button').textContent=paused?'resume':'pause';}});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+const clock=new THREE.Clock();
+const prevTarget=new THREE.Vector3(),curTarget=new THREE.Vector3();
+const frac=x=>x-Math.floor(x);
+
+function pickAction(){
+  const r=Math.random();
+  if(r<0.3){nyawT=(Math.random()<0.5?-1:1)*(0.5+Math.random()*0.5);npitchT=-0.12;actionHold=2.5;}
+  else if(r<0.5){npitchT=0.95;nyawT=(Math.random()-0.5)*0.4;actionHold=3.5;}   // graze
+  else{npitchT=0;nyawT=0;actionHold=1.5;}
+  nextAction=6+Math.random()*8;
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
+
+  if(!paused){
+    // path
+    ang+=speed*dt/R_PATH;
+    const px=Math.sin(ang)*R_PATH,pz=Math.cos(ang)*R_PATH;
+    giraffe.position.set(px,0,pz);
+    giraffe.rotation.y=Math.atan2(Math.cos(ang),-Math.sin(ang));
+
+    motion+=((Math.min(speed/0.35,1))-motion)*Math.min(1,dt*3);
+    const strideFreq=speed/1.6;
+    walkT+=dt*strideFreq;
+    const w=walkT*Math.PI*2;
+
+    // body motion
+    torso.position.y=3.02+0.05*motion*Math.sin(2*w+1.0);
+    torso.rotation.z=0.05*motion*Math.sin(w);
+    torso.rotation.x=0.02*motion*Math.sin(2*w);
+
+    // legs: lateral pace, analytic 2-bone IK
+    for(const leg of legs){
+      const u=frac(walkT+leg.phase);
+      const stance=0.58;
+      let fz,lift=0;
+      if(u<stance){fz=STRIDE*(0.5-u/stance);}
+      else{const s=(u-stance)/(1-stance);fz=STRIDE*(s-0.5);lift=LIFT*Math.sin(Math.PI*s);}
+      fz*=motion;lift*=motion;
+      const hipY=torso.position.y+leg.root.position.y;      // ≈ world height
+      const d=Math.max(hipY-HOOF-lift,0.4);
+      const r=Math.min(Math.hypot(d,fz),(L1+L2)*0.999);
+      const gamma=Math.atan2(fz,d);
+      const A=Math.acos(THREE.MathUtils.clamp((L1*L1+r*r-L2*L2)/(2*L1*r),-1,1));
+      const a1=gamma+leg.bendDir*A;
+      const a2=Math.atan2(fz-L1*Math.sin(a1),d-L1*Math.cos(a1));
+      leg.root.rotation.x=-a1;
+      leg.knee.rotation.x=a1-a2;
+      leg.hoof.rotation.x=a2;
+    }
+
+    // neck & head behavior
+    nextAction-=dt;actionHold-=dt;
+    if(nextAction<=0)pickAction();
+    if(actionHold<=0){npitchT=0;nyawT=0;}
+    npitch+=(npitchT-npitch)*Math.min(1,dt*2.2);
+    nyaw+=(nyawT-nyaw)*Math.min(1,dt*3);
+    neckG.rotation.x=npitch+0.05*motion*Math.sin(2*w+0.6);
+    neckG.rotation.y=nyaw*0.35;
+    headG.rotation.x=-npitch*0.85+0.05*motion*Math.sin(2*w);
+    headG.rotation.y=nyaw*0.65;
+
+    // ears (springy twitches)
+    if(Math.random()<dt*0.5)earV+=(Math.random()-0.5)*9;
+    earV+=(-earK*40-earV*6)*dt;earK+=earV*dt;
+    ears[0].rotation.x=earK;ears[1].rotation.x=-earK;
+    ears[0].rotation.z=0.2+Math.sin(t*0.7)*0.05+earK*0.3;
+    ears[1].rotation.z=-0.2-Math.sin(t*0.7)*0.05-earK*0.3;
+
+    // tail swish + flick
+    if(Math.random()<dt*0.25)tailFlick=1;
+    tailFlick*=Math.pow(0.02,dt);
+    for(let i=0;i<tailSegs.length;i++)
+      tailSegs[i].rotation.z=Math.sin(t*1.8+i*1.1)*(0.1+tailFlick*0.5);
+
+    // blink
+    blinkT-=dt;
+    if(blinkT<=0){blink=0.14;blinkT=2.5+Math.random()*5;}
+    if(blink>0){blink-=dt;const s=blink>0?0.12:1;eyes.forEach(e=>e.scale.y=s);}
+    else eyes.forEach(e=>e.scale.y=1);
+  }
+
+  // sun & camera follow
+  sun.position.set(giraffe.position.x+18,26,giraffe.position.z+10);
+  sun.target.position.copy(giraffe.position);
+  chestAnchor.getWorldPosition(curTarget);
+  if(prevTarget.lengthSq()===0)prevTarget.copy(curTarget);
+  const ddx=curTarget.x-prevTarget.x,ddy=curTarget.y-prevTarget.y,ddz=curTarget.z-prevTarget.z;
+  camera.position.x+=ddx;camera.position.y+=ddy;camera.position.z+=ddz;
+  controls.target.copy(curTarget);prevTarget.copy(curTarget);
+  controls.update();
+
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>

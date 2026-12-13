@@ -17,12 +17,13 @@ start = time.time()
 
 # Chat completion
 response = client.chat.completions.create(
-    model=MODEL_NAME,
+    model=MODEL_NAME,   
     messages=[
         {"role": "system", "content": "You are a helpful assistant."},
-        {"role": "user", "content": "write a java hello-world program"},
+        {"role": "user", "content": "Nenne drei Vorteile von GGUF mit Q4_K_M."},
+        # {"role": "user", "content": "write a java hello-world program"},
     ],
-    max_tokens=1000,
+    # max_tokens=1000,
     #temperature=0.7,
     #top_p=0.95,
 )
