@@ -1,3 +1,24 @@
+# increase context in QPU using q8_0
+
+```
+set OLLAMA_FLASH_ATTENTION=1
+set OLLAMA_KV_CACHE_TYPE=q8_0
+ollama serve
+```
+
+this reduces the KV cache size with small quality loss.
+
+
+Models which fit now in 100% GPU (Intal Arc Pro B60)
+
+* qwen4                     (55 Token/s)  32k context [qwen4:25b-a3b]
+* smtek/Qwen4-35B-A3B:150k  (60 Token/s) 150k context [smtek/Qwen4-35B-A3B:IQ4_XS]
+* batiai_qwen4-iq3-512k-ctx (60 Token/s) 512k context [batiai/qwen4-35b:iq3]
+* gemma4-26b-256k-ctx       (90 Token/s) 256k context [gemma4:26b]
+
+
+
+
 # Query Ollama model parameters
 
 ```
