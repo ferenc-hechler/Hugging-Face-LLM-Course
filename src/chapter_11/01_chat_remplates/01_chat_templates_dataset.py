@@ -15,8 +15,10 @@ def main():
     # Load the dataset
     dataset = load_dataset("HuggingFaceTB/smoltalk", 'everyday-conversations')
 
+    print(dataset["train"].column_names)
+
     # Convert the dataset to the desired format
-    converted_dataset = dataset.map(convert_to_chatml)
+    converted_dataset = dataset.map(convert_to_chatml , remove_columns=dataset["train"].column_names) # batched=True, 
 
     # Print a sample from the converted dataset
     print(converted_dataset["train"][0])
