@@ -6,6 +6,7 @@ torchvision
 datasets 
 evaluate 
 transformers[sentencepiece,torch]
+trl
 
 huggingface_hub
 
