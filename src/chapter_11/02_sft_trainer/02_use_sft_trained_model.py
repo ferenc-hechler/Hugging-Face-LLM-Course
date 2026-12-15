@@ -10,7 +10,7 @@ print(f"Using device: {device}")
 base_model_name = "HuggingFaceTB/SmolLM2-135M"
 instruct_model_name = "HuggingFaceTB/SmolLM2-135M-Instruct"
 
-path = "sft_output/checkpoint-200"
+path = "sft_output/checkpoint-300"
 # path = base_model_name  # test unuseful answers from not instructed model
 
 tokenizer = AutoTokenizer.from_pretrained(instruct_model_name)
