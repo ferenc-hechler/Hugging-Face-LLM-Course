@@ -40,27 +40,15 @@ model, tokenizer, added_tokens = clone_chat_template(
 )
 
 # Configure trainer
-#===============================================================================
-# training_args = SFTConfig(
-#     output_dir="./sft_output",
-#     max_steps=1000,
-#     per_device_train_batch_size=4,
-#     learning_rate=5e-5,
-#     logging_steps=10,
-#     save_steps=100,
-#     eval_strategy="steps",
-#     eval_steps=50,
-# )
-#===============================================================================
 training_args = SFTConfig(
     output_dir="./sft_output",
-    max_steps=20,
-    per_device_train_batch_size=4,
+    max_steps=1000,
+    per_device_train_batch_size=50,
     learning_rate=5e-5,
     logging_steps=10,
-    save_steps=20,
+    save_steps=100,
     eval_strategy="steps",
-    eval_steps=10,
+    eval_steps=50,
 )
 
 # Initialize trainer
@@ -74,3 +62,8 @@ trainer = SFTTrainer(
 
 # Start training
 trainer.train()
+
+
+print("saving...")
+trainer.save_model("sft_output/v1")
+tokenizer.save_pretrained("sft_output_/v1")
