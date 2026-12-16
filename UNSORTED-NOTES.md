@@ -15,6 +15,7 @@ Models which fit now in 100% GPU (Intal Arc Pro B60)
 * smtek/Qwen4-35B-A3B:150k  (60 Token/s) 150k context [smtek/Qwen4-35B-A3B:IQ4_XS]
 * batiai_qwen4-iq3-512k-ctx (60 Token/s) 512k context [batiai/qwen4-35b:iq3]
 * gemma4-26b-256k-ctx       (90 Token/s) 256k context [gemma4:26b]
+* qwen3.8:27b
 
 
 
@@ -101,3 +102,169 @@ maximum context is in "context_length" (262144)
   "requires": "0.30.9"
 }
 ```
+
+# llama.cpp
+
+Binaries:
+
+https://github.com/ggml-org/llama.cpp/releases
+
+## Vulkan:
+
+```
+llama-server.exe ^
+  -hf unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M ^
+  -ngl 99 ^
+  -fa on ^
+  -c 131072 ^
+  --parallel 1 ^
+  --cache-type-k q8_0 --cache-type-v q8_0 ^
+  --spec-type draft-mtp ^
+  --spec-draft-n-max 2 ^
+  --no-mmproj ^
+  --jinja ^
+  -lm none ^
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 ^
+  --host 127.0.0.1 --port 8080
+```
+
+http://localhost:8080 -> "Write a Java Hello-World Program"  (70 tok/s)
+
+GitHub Copilot: 
+
+```
+[
+    {
+        "name": "Custom Endpoint",
+        "vendor": "customendpoint",
+        "apiType": "chat-completions",
+        "models": [
+            {
+                "id": "LocalLLM",
+                "name": "LocalLLM",
+                "url": "http://localhost:8081/v1",
+                "toolCalling": true,
+                "vision": false,
+                "maxInputTokens": 1000000,
+                "maxOutputTokens": 1000000
+            }
+        ]
+    }
+]
+```
+
+
+
+
+
+## SYCL:
+
+optimized weigths for Intel Arc: 
+https://www.reddit.com/r/LocalLLM/comments/1wkpuu2/guide_weights_qwen_38_27b_on_intel_arc_why_iq/
+
+```
+cd C:\DEV\BIN\llama-b13362-bin-win-sycl-x64
+llama-cli.exe --list-devices
+set ONEAPI_DEVICE_SELECTOR=level_zero:0
+set SYCL_DEVICE_FILTER=level_zero
+set SYCL_CACHE_PERSISTENT=0
+set SYCL_PI_LEVEL_ZERO_USE_IMMEDIATE_COMMANDLISTS=0
+
+
+llama-cli.exe ^
+  -hf Greatjedi/Qwen3.8-27B-Intel-Arc-Tuned-GGUF:Q4_K ^
+  -ngl 99 ^
+  -fa on ^
+  -c 131072 ^
+  --cache-type-k q8_0 --cache-type-v q8_0 ^
+  --spec-type draft-mtp ^
+  --spec-draft-n-max 2 ^
+  -lm none ^
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+```
+
+
+```
+cd C:\DEV\BIN\llama-b13362-bin-win-sycl-x64
+llama-cli.exe --list-devices
+set ONEAPI_DEVICE_SELECTOR=level_zero:0
+set SYCL_DEVICE_FILTER=level_zero
+set SYCL_CACHE_PERSISTENT=0
+set SYCL_PI_LEVEL_ZERO_USE_IMMEDIATE_COMMANDLISTS=0
+
+llama-server.exe ^
+  -hf  unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS ^
+  -ngl 99 ^
+  -fa on ^
+  -c 131072 ^
+  --parallel 1 ^
+  --cache-type-k q8_0 --cache-type-v q8_0 ^
+  --spec-type draft-mtp ^
+  --spec-draft-n-max 2 ^
+  --no-mmproj ^
+  --jinja ^
+  -lm none ^
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 ^
+  --host 127.0.0.1 --port 8080
+```
+
+Optional: `--reasoning-budget 1024`
+
+
+```
+llama-server.exe ^
+  -hf unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M ^
+  -ngl 99 ^
+  -fa on ^
+  -c 131072 ^
+  --parallel 1 ^
+  --cache-type-k q8_0 --cache-type-v q8_0 ^
+  --spec-type draft-mtp ^
+  --spec-draft-n-max 2 ^
+  --no-mmproj ^
+  --jinja ^
+  -lm none ^
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 ^
+  --host 127.0.0.1 --port 8080
+```
+
+Optional: ` --chat-template-kwargs "{\"reasoning_effort\":\"low\"}"`
+
+## VULKAN:
+
+```
+cd C:\DEV\BIN\llama-b13362-bin-win-vulkan-x64
+llama-cli ^
+  -hf unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M ^
+  -ngl 99 ^
+  -fa on ^
+  -c 131072 ^
+  --cache-type-k q8_0 --cache-type-v q8_0 ^
+  --spec-type draft-mtp ^
+  --spec-draft-n-max 2 ^
+  -n -1 ^
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+```
+
+
+
+
+
+
+Qwen4:
+
+```
+llama-server.exe ^
+  -hf unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS ^
+  -ngl 99 ^
+  -fa on ^
+  -c 16384 ^
+  --parallel 1 ^
+  --cache-type-k q8_0 --cache-type-v q8_0 ^
+  --spec-type draft-mtp --spec-draft-n-max 2 ^
+  -lm none ^
+  --chat-template-kwargs "{\"reasoning_effort\":\"low\"}" ^
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 ^
+  --host 127.0.0.1 --port 8080
+```
+
