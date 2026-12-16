@@ -112,11 +112,12 @@ https://github.com/ggml-org/llama.cpp/releases
 ## Vulkan:
 
 ```
+cd C:\DEV\BIN\llama-b13362-bin-win-vulkan-x64
 llama-server.exe ^
   -hf unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M ^
   -ngl 99 ^
   -fa on ^
-  -c 131072 ^
+  -c 163840 ^
   --parallel 1 ^
   --cache-type-k q8_0 --cache-type-v q8_0 ^
   --spec-type draft-mtp ^
@@ -125,6 +126,53 @@ llama-server.exe ^
   --jinja ^
   -lm none ^
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 ^
+  --host 127.0.0.1 --port 8080
+```
+
+```
+llama-cli.exe ^
+  -hf unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS ^
+  -ngl 999 ^
+  -fa on ^
+  -c 524288 ^
+  --cache-type-k q4_0 --cache-type-v q4_0 ^
+  --spec-type draft-mtp ^
+  --spec-draft-n-max 2 ^
+  --no-mmproj ^
+  --jinja ^
+  -lm none ^
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+```
+
+```
+llama-cli.exe ^
+  -hf sankysys/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-GGUF-Ollama:IQ3_XXS ^
+  -ngl 999 ^
+  -fa on ^
+  -c 524288 ^
+  --cache-type-k q4_0 --cache-type-v q4_0 ^
+  --spec-type draft-mtp ^
+  --spec-draft-n-max 2 ^
+  --no-mmproj ^
+  --jinja ^
+  -lm none ^
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+```
+
+```
+llama-server.exe ^
+  -hf unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS ^
+  -ngl 999 ^
+  -fa on ^
+  -c 524288 ^
+  --cache-type-k q4_0 --cache-type-v q4_0 ^
+  --spec-type draft-mtp ^
+  --spec-draft-n-max 2 ^
+  --no-mmproj ^
+  --jinja ^
+  -lm none ^
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 ^
+  --parallel 1 ^
   --host 127.0.0.1 --port 8080
 ```
 
@@ -267,4 +315,8 @@ llama-server.exe ^
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 ^
   --host 127.0.0.1 --port 8080
 ```
+
+# xpu-smi
+
+download windows 2025 binary from https://github.com/intel/xpumanager/releases
 
