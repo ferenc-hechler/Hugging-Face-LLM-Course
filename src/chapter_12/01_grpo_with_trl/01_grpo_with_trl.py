@@ -5,6 +5,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from trl import GRPOConfig, GRPOTrainer
 
 import os
+import wandb
 import dotenv
 
 dotenv.load_dotenv()
@@ -12,8 +13,8 @@ dotenv.load_dotenv()
 WANDB_API_KEY = os.getenv("WANDB_API_KEY")
 
 
-import wandb
 
+# https://forge.coreweave.com/wandb/authorize?signup=true&ref=models
 wandb.login(key=WANDB_API_KEY)
 
 
