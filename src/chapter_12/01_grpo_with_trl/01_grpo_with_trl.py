@@ -1,3 +1,8 @@
+import os
+
+# Disable Hugging Face Hub kernels (Linux-only builds, rate-limited trust checks)
+os.environ["USE_HUB_KERNELS"] = "0"
+
 import torch
 from datasets import load_dataset
 from peft import LoraConfig, get_peft_model
@@ -22,12 +27,18 @@ dataset = load_dataset("mlabonne/smoltldr")
 print(dataset)
 
 
+# Set device
+#device = "cuda" if torch.cuda.is_available() else "cpu"
+device = "xpu" if torch.xpu.is_available() else "cpu"
+
+
 model_id = "HuggingFaceTB/SmolLM-135M-Instruct"
 model = AutoModelForCausalLM.from_pretrained(
     model_id,
     torch_dtype="auto",
-    device_map="auto",
-    attn_implementation="flash_attention_2",
+    device_map={"": device},
+    attn_implementation="sdpa",
+    use_kernels=False,
 )
 tokenizer = AutoTokenizer.from_pretrained(model_id)
 
@@ -56,12 +67,13 @@ training_args = GRPOConfig(
     learning_rate=2e-5,
     per_device_train_batch_size=8,
     gradient_accumulation_steps=2,
-    max_prompt_length=512,
+
     max_completion_length=96,
     num_generations=8,
-    optim="adamw_8bit",
+    optim="adamw_torch",
     num_train_epochs=1,
-    bf16=True,
+    bf16=device != "cpu",
+    use_cpu=device == "cpu",
     report_to=["wandb"],
     remove_unused_columns=False,
     logging_steps=1,
