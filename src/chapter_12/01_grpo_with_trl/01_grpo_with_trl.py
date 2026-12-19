@@ -18,6 +18,8 @@ dotenv.load_dotenv()
 WANDB_API_KEY = os.getenv("WANDB_API_KEY")
 
 
+base_model_name = "HuggingFaceTB/SmolLM-135M-Instruct"  # base model name
+
 
 # https://forge.coreweave.com/wandb/authorize?signup=true&ref=models
 wandb.login(key=WANDB_API_KEY)
@@ -32,7 +34,7 @@ print(dataset)
 device = "xpu" if torch.xpu.is_available() else "cpu"
 
 
-model_id = "HuggingFaceTB/SmolLM-135M-Instruct"
+model_id = base_model_name
 model = AutoModelForCausalLM.from_pretrained(
     model_id,
     torch_dtype="auto",
@@ -91,5 +93,13 @@ trainer = GRPOTrainer(
 # Train model
 wandb.init(project="GRPO")
 trainer.train()
+
+print("saving...")
+trainer.save_model("GRPO/v1")
+#tokenizer.save_pretrained("GRPO/v1")  # is already saved by trainer.save_model
+
+merged_model = trainer.model.merge_and_unload()
+merged_model.save_pretrained("GRPO/v1_merged")
+
 
 
