@@ -16,6 +16,11 @@ Models which fit now in 100% GPU (Intal Arc Pro B60)
 * batiai_qwen4-iq3-512k-ctx (60 Token/s) 512k context [batiai/qwen4-35b:iq3]
 * gemma4-26b-256k-ctx       (90 Token/s) 256k context [gemma4:26b]
 * qwen3.8:27b
+* qwen3-coder:30b           (80 Token/s)  32k context (can be increased)
+
+llama.cpp
+
+* unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:UD-Q4_K_XL (90 Token/s) 32k context
 
 
 

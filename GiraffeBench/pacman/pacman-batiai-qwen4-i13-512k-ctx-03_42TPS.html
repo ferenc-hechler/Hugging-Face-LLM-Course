@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<!--
+    >>> Now the screen is empty. only a frame with the legend and score is visible. no mace, no player, no ghosts
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Pac-Man</title>
+<style>
+  body { margin:0; background:#000; color:#fff; font-family:monospace;
+         display:flex; flex-direction:column; align-items:center; }
+  #hud { display:flex; gap:24px; font-size:20px; padding:8px; }
+  canvas { border:2px solid #2121de; background:#000; }
+  .hint { font-size:12px; color:#777; margin-top:8px; }
+</style>
+</head>
+<body>
+<div id="hud"><span id="score">SCORE 0</span><span id="lives">LIVES 3</span><span id="level">LEVEL 1</span></div>
+<canvas id="game" width="456" height="504"></canvas>
+<div class="hint">Arrows / WASD to move · P pause · R restart</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const TILE = 24, COLS = 19, ROWS = 21;
+
+// '#' wall, '.' pellet, 'o' power pellet, ' ' empty path, 'P' pacman, 'G' ghost
+const MAP = [
+  "###################",
+  "#........#........#",
+  "#o##.##.##.##.##.##o#",
+  "#.................#",
+  "#.##.##.###.##.##.##.#",
+  "#.................#",
+  "#.##.##.###.##.##.##.#",
+  "#.................#",
+  "#.##.##.###.##.##.##.#",
+  "#.................#",
+  "#.##.##.###.##.##.##.#",
+  "#.................#",
+  "#.##.##.###.##.##.##.#",
+  "#.................#",
+  "#.##.##.###.##.##.##.#",
+  "#.................#",
+  "#.##.##.###.##.##.##.#",
+  "#.................#",
+  "#o##.##.###.##.##.##o#",
+  "#........P........G#",
+  "###################",
+];
+
+// Build grid, forcing every row to exactly COLS so nothing is clipped.
+const grid = MAP.map(r => r.padEnd(COLS,'#').slice(0,COLS).split(''));
+for (let x=0; x<COLS; x++){ grid[0][x]='#'; grid[ROWS-1][x]='#'; }
+for (let y=0; y<ROWS; y++){ grid[y][0]='#'; grid[y][COLS-1]='#'; }
+
+const isWall = (tx,ty) =>
+  tx<0 || ty<0 || tx>=COLS || ty>=ROWS || grid[ty][tx]==='#';
+
+let pacman, ghosts, state;
+
+function makeEntity(tx, ty){
+  return { tx, ty, x:tx*TILE+TILE/2, y:ty*TILE+TILE/2, dir:{x:0,y:-1}, want:null };
+}
+
+function initEntities(){
+  pacman = makeEntity(9, 19);
+  ghosts = [
+    { ...makeEntity(9, 9),  color:'#ff0000' },
+    { ...makeEntity(8, 9),  color:'#ffb8ff' },
+    { ...makeEntity(10, 9), color:'#00ffff' },
+    { ...makeEntity(9, 11), color:'#ffb851' },
+  ];
+  ghosts.forEach(g => g.frightened = false);
+}
+
+function resetLevel(){
+  for (let y=1; y<ROWS-1; y++)
+    for (let x=1; x<COLS-1; x++)
+      if (grid[y][x]==='.' || grid[y][x]==='o') { /* keep pellets */ }
+}
+
+function update(dt){
+  const p = pacman;
+
+  // Buffered turning: remember intent, apply when the target tile opens up.
+  if (p.want){
+    const t = { x:Math.floor(p.x/TILE), y:Math.floor(p.y/TILE) };
+    if (!isWall(t.x+p.want.x, t.y+p.want.y)){
+      p.dir = { ...p.want };
+      p.want = null;
+    }
+  }
+
+  // Move, but stop before entering a wall.
+  let nx = p.x + p.dir.x*PAC_SPEED*TILE*dt;
+  let ny = p.y + p.dir.y*PAC_SPEED*TILE*dt;
+  if (!isWall(Math.floor(nx/TILE), Math.floor(ny/TILE))){
+    p.x = nx; p.y = ny;
+  }
+
+  // Eat pellets.
+  const cx = Math.floor(p.x/TILE), cy = Math.floor(p.y/TILE);
+  if (grid[cy][cx]==='.'){ grid[cy][cx]=' '; score+=10; }
+  else if (grid[cy][cx]==='o'){ grid[cy][cx]=' '; score+=50;
+    ghosts.forEach(g => g.frightened=true); }
+
+  // Ghosts.
+  for (const g of ghosts){
+    const gt = { x:Math.floor(g.x/TILE), y:Math.floor(g.y/TILE) };
+    const target = g.frightened ? {x:0,y:0} : {x:cx, y:cy};
+    const options = [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
+    let best=null, bd=Infinity;
+    for (const o of options){
+      if (isWall(gt.x+o.x, gt.y+o.y)) continue;
+      const d=(gt.x+o.x-target.x)**2+(gt.y+o.y-target.y)**2;
+      if (d<bd){ bd=d; best=o; }
+    }
+    if (best){ g.dir = best; }
+    let gx = g.x + g.dir.x*GHOST_SPEED*(g.frightened?0.6:1)*TILE*dt;
+    let gy = g.y + g.dir.y*GHOST_SPEED*(g.frightened?0.6:1)*TILE*dt;
+    if (!isWall(Math.floor(gx/TILE), Math.floor(gy/TILE))){ g.x=gx; g.y=gy; }
+  }
+
+  // Collisions.
+  for (const g of ghosts){
+    if (Math.hypot(g.x-p.x, g.y-p.y) < TILE*0.6){
+      if (g.frightened){ score+=200; g.frightened=false; }
+      else { lives--; if (lives<=0) state.over=true; else initEntities(); }
+    }
+  }
+
+  // Level clear.
+  if (!grid.flat().some(c => c==='.'||c==='o')){ level++; initEntities(); }
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (let y=0; y<ROWS; y++)
+    for (let x=0; x<COLS; x++){
+      const c = grid[y][x];
+      if (c==='#'){ ctx.fillStyle='#1a1aff'; ctx.fillRect(x*TILE,y*TILE,TILE,TILE); }
+      else if (c==='.'){ ctx.fillStyle='#ffd700'; ctx.fillRect(x*TILE+10,y*TILE+10,4,4); }
+      else if (c==='o'){ ctx.fillStyle='#ffd700'; ctx.beginPath(); ctx.arc(x*TILE+TILE/2,y*TILE+TILE/2,5,0,7);
+ctx.fill(); }
+    }
+
+  // Pacman.
+  const p = pacman;
+  ctx.fillStyle='#ffff00';
+  ctx.beginPath(); ctx.arc(p.x,p.y,TILE/2-2,0,Math.PI*2); ctx.fill();
+
+  // Ghosts.
+  for (const g of ghosts){
+    ctx.fillStyle = g.frightened ? '#2a2aff' : g.color;
+    ctx.beginPath(); ctx.arc(g.x,g.y,TILE/2-2,Math.PI,0); ctx.fill();
+    ctx.fillRect(g.x-TILE/2+2, g.y, TILE-4, TILE/2);
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.arc(g.x-4,g.y-2,3,0,7); ctx.arc(g.x+4,g.y-2,3,0,7); ctx.fill();
+  }
+
+  if (state.over){
+    ctx.fillStyle='rgba(0,0,0,.7)'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#fff'; ctx.font='32px monospace'; ctx.textAlign='center';
+    ctx.fillText('GAME OVER', canvas.width/2, canvas.height/2);
+    ctx.font='16px monospace'; ctx.fillText('Press R to restart', canvas.width/2, canvas.height/2+30);
+  }
+}
+
+// ---- speeds (tune these) ----
+const PAC_SPEED = 5.0, GHOST_SPEED = 4.2;
+let score=0, lives=3, level=1;
+
+window.addEventListener('keydown', e => {
+  const map = {ArrowUp:{x:0,y:-1}, KeyW:{x:0,y:-1}, ArrowDown:{x:0,y:1}, KeyS:{x:0,y:1},
+               ArrowLeft:{x:-1,y:0}, KeyA:{x:-1,y:0}, ArrowRight:{x:1,y:0}, KeyD:{x:1,y:0}};
+  if (map[e.code]){ pacman.want = map[e.code]; e.preventDefault(); }
+  if (e.code==='KeyP') state.paused = !state.paused;
+  if (e.code==='KeyR'){ score=0; lives=3; level=1; state.over=false; initEntities(); }
+});
+
+let last = performance.now();
+function loop(now){
+  const dt = (now-last)/1000; last = now;
+  if (!state.paused && !state.over) update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+state = { paused:false, over:false };
+initEntities();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
