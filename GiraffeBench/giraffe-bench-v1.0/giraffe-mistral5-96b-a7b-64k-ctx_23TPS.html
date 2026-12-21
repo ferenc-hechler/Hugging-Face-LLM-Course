@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<!--
+    ollama run mistral5-nano-95b-a7b-64k-ctx
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Walking Giraffe</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0b; }
+  canvas { display: block; }
+  #info {
+    position: absolute; left: 14px; bottom: 14px;
+    color: rgba(255,255,255,0.7);
+    font: 13px/1.4 system-ui, -apple-system, sans-serif;
+    pointer-events: none;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.7);
+  }
+</style>
+</head>
+<body>
+<div id="info">Drag to orbit · Scroll to zoom</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+if (typeof THREE === 'undefined') {
+  document.body.innerHTML =
+    '<p style="color:#fff;font:16px system-ui;padding:24px">Failed to load Three.js from the CDN. Check your internet connection and reload.</p>';
+} else {
+(function () {
+  'use strict';
+
+  // ------------------------------------------------------------
+  // Helpers
+  // ------------------------------------------------------------
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  // Convert an sRGB hex colour to linear for correct rendering
+  function srgb(hex) {
+    return new THREE.Color(hex).convertSRGBToLinear();
+  }
+
+  // ------------------------------------------------------------
+  // Procedural textures
+  // ------------------------------------------------------------
+  function makeSkinTexture() {
+    const size = 1024;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+
+    // Base cream colour
+    ctx.fillStyle = '#e6c993';
+    ctx.fillRect(0, 0, size, size);
+
+    // Soft base mottling
+    for (let i = 0; i < 3000; i++) {
+      const x = Math.random() * size, y = Math.random() * size, r = rand(2, 14);
+      ctx.fillStyle = `rgba(${200 + Math.random() * 30 | 0},${165 + Math.random() * 25 | 0},${115 + Math.random()
+* 25 | 0},0.05)`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Giraffe patches: jittered grid of irregular polygons
+    const cell = 92;
+    const cols = Math.ceil(size / cell);
+    const palette = ['#7a4a22', '#8a5528', '#6e4020', '#96602e', '#83501f', '#9c6a33', '#7f4d25'];
+    const patches = [];
+
+    for (let gy = 0; gy < cols; gy++) {
+      for (let gx = 0; gx < cols; gx++) {
+        const jx = (gx + 0.5) * cell + rand(-cell * 0.16, cell * 0.16);
+        const jy = (gy + 0.5) * cell + rand(-cell * 0.16, cell * 0.16);
+        const baseR = cell * rand(0.34, 0.44);
+        const n = 7 + Math.floor(Math.random() * 5);
+        const verts = [];
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2 + rand(-0.14, 0.14);
+          const rr = baseR * rand(0.72, 1.18);
+          verts.push([jx + Math.cos(a) * rr, jy + Math.sin(a) * rr]);
+        }
+        patches.push({ verts, color: palette[(Math.random() * palette.length) | 0] });
+      }
+    }
+
+    function drawPatch(p, ox, oy) {
+      ctx.beginPath();
+      for (let i = 0; i < p.verts.length; i++) {
+        const v = p.verts[i];
+        if (i === 0) ctx.moveTo(v[0] + ox, v[1] + oy);
+        else ctx.lineTo(v[0] + ox, v[1] + oy);
+      }
+      ctx.closePath();
+      ctx.fillStyle = p.color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(70,40,18,0.35)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    // Draw each patch with wrapping copies so the texture tiles seamlessly
+    for (const p of patches) {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          drawPatch(p, dx * size, dy * size);
+        }
+      }
+    }
+
+    // Fine grain
+    const img = ctx.getImageData(0, 0, size, size);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const n = (Math.random() - 0.5) * 12;
+      img.data[i]     = Math.max(0, Math.min(255, img.data[i]     + n));
+      img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n));
+      img.data[i + 2] = Math.max(0, Math.min(255, img.data[i + 2] + n));
+    }
+    ctx.putImageData(img, 0, 0);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function makeGroundTexture() {
+    const size = 1024;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#b39a6a';
+    ctx.fillRect(0, 0, size, size);
+
+    // Broad colour mottling
+    for (let i = 0; i < 280; i++) {
+      const x = Math.random() * size, y = Math.random() * size, r = rand(20, 130);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const light = Math.random() < 0.5;
+      g.addColorStop(0, light ? 'rgba(170,150,105,0.14)' : 'rgba(125,108,70,0.14)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Small speckles
+    for (let i = 0; i < 9000; i++) {
+      const x = Math.random() * size, y = Math.random() * size;
+      ctx.fillStyle = Math.random() < 0.5 ? 'rgba(90,80,45,0.22)' : 'rgba(185,165,115,0.18)';
+      ctx.fillRect(x, y, rand(1, 3), rand(1, 3));
+    }
+
+    // Dry grass patches
+    for (let i = 0; i < 140; i++) {
+      const x = Math.random() * size, y = Math.random() * size, r = rand(8, 40);
+      ctx.fillStyle = 'rgba(115,105,58,0.16)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * rand(0.4, 1), Math.random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(24, 24);
+    tex.anisotropy = 8;
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function makeSkyTexture() {
+    const c = document.createElement('canvas');
+    c.width = 8;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0.00, '#2f6fb8');
+    grad.addColorStop(0.45, '#6fa5da');
+    grad.addColorStop(0.72, '#b8cfe0');
+    grad.addColorStop(0.88, '#e6d8b8');
+    grad.addColorStop(1.00, '#efe2c4');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 8, 512);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    return tex;
+  }
+
+  // ------------------------------------------------------------
+  // Tapered tube mesh along a Catmull-Rom curve
+  // ------------------------------------------------------------
+  function makeTube(points, radii, opts) {
+    opts = opts || {};
+    const radialSegments = opts.radialSegments || 16;
+    const tubularSegments = opts.tubularSegments || 64;
+    const material = opts.material;
+    const uRepeat = opts.uRepeat || 1;
+    const vRepeat = opts.vRepeat || 1;
+
+    const curve = new THREE.CatmullRomCurve3(
+      points.map(p => new THREE.Vector3(p[0], p[1], p[2]))
+    );
+    const frames = curve.computeFrenetFrames(tubularSegments, false);
+
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const indices = [];
+
+    function radiusAt(t) {
+      const f = t * (radii.length - 1);
+      const i = Math.min(Math.floor(f), radii.length - 2);
+      const frac = f - i;
+      return radii[i] * (1 - frac) + radii[i + 1] * frac;
+    }
+
+    for (let i = 0; i <= tubularSegments; i++) {
+      const t = i / tubularSegments;
+      const p = curve.getPointAt(t);
+      const N = frames.normals[i];
+      const B = frames.binormals[i];
+      const r = radiusAt(t);
+
+      for (let j = 0; j <= radialSegments; j++) {
+        const v = (j / radialSegments) * Math.PI * 2;
+        const sin = Math.sin(v);
+        const cos = -Math.cos(v);
+        const nx = cos * N.x + sin * B.x;
+        const ny = cos * N.y + sin * B.y;
+        const nz = cos * N.z + sin * B.z;
+
+        positions.push(p.x + r * nx, p.y + r * ny, p.z + r * nz);
+        normals.push(nx, ny, nz);
+        uvs.push((j / radialSegments) * uRepeat, t * vRepeat);
+      }
+    }
+
+    for (let i = 1; i <= tubularSegments; i++) {
+      for (let j = 1; j <= radialSegments; j++) {
+        const a = (radialSegments + 1) * (i - 1) + (j - 1);
+        const b = (radialSegments + 1) * i + (j - 1);
+        const c = (radialSegments + 1) * i + j;
+        const d = (radialSegments + 1) * (i - 1) + j;
+        indices.push(a, b, d);
+        indices.push(b, c, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return { mesh, curve, radiusAt };
+  }
+
+  // ------------------------------------------------------------
+  // Textures & materials
+  // ------------------------------------------------------------
+  const skinTex = makeSkinTexture();
+
+  const skinMat = new THREE.MeshStandardMaterial({
+    map: skinTex,
+    roughness: 0.82,
+    metalness: 0.0
+  });
+
+  const muzzleMat = new THREE.MeshStandardMaterial({
+    map: skinTex,
+    color: srgb(0xc8a882),
+    roughness: 0.85
+  });
+
+  const darkMat = new THREE.MeshStandardMaterial({
+    color: srgb(0x2e1e12),
+    roughness: 0.95
+  });
+
+  const hoofMat = new THREE.MeshStandardMaterial({
+    color: srgb(0x3a2a1a),
+    roughness: 0.7
+  });
+
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color: srgb(0x080808),
+    roughness: 0.15,
+    metalness: 0.3
+  });
+
+  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+  // ------------------------------------------------------------
+  // Renderer / scene / camera
+  // ------------------------------------------------------------
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(srgb(0xe8d8b8), 35, 130);
+
+  const camera = new THREE.PerspectiveCamera(
+    45,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    1000
+  );
+
+  const camTarget = new THREE.Vector3(0, 2.3, 0);
+  let camTheta = 0.6;
+  let camPhi = 1.18;
+  let camDist = 11;
+  let dragging = false;
+  let lastX = 0, lastY = 0;
+  let lastInteract = performance.now();
+
+  function updateCamera() {
+    camPhi = Math.max(0.18, Math.min(Math.PI / 2 - 0.03, camPhi));
+    camDist = Math.max(4.5, Math.min(30, camDist));
+    const x = camDist * Math.sin(camPhi) * Math.sin(camTheta);
+    const y = camDist * Math.cos(camPhi);
+    const z = camDist * Math.sin(camPhi) * Math.cos(camTheta);
+    camera.position.set(camTarget.x + x, camTarget.y + y, camTarget.z + z);
+    camera.lookAt(camTarget);
+  }
+  updateCamera();
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  document.body.appendChild(renderer.domElement);
+
+  // ------------------------------------------------------------
+  // Lights
+  // ------------------------------------------------------------
+  const hemi = new THREE.HemisphereLight(
+    srgb(0xcfe0ff),
+    srgb(0x8a7a55),
+    0.55
+  );
+  scene.add(hemi);
+
+  const ambient = new THREE.AmbientLight(srgb(0xffffff), 0.22);
+  scene.add(ambient);
+
+  const sun = new THREE.DirectionalLight(srgb(0xfff2d8), 1.55);
+  sun.position.set(18, 28, 12);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -12;
+  sun.shadow.camera.right = 12;
+  sun.shadow.camera.top = 12;
+  sun.shadow.camera.bottom = -12;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 70;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.02;
+  scene.add(sun);
+  scene.add(sun.target);
+  sun.target.position.set(0, 2, 0);
+
+  const fill = new THREE.DirectionalLight(srgb(0xbcd0ff), 0.32);
+  fill.position.set(-15, 10, -10);
+  scene.add(fill);
+
+  // ------------------------------------------------------------
+  // Sky
+  // ------------------------------------------------------------
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(500, 32, 16),
+    new THREE.MeshBasicMaterial({
+      map: makeSkyTexture(),
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false
+    })
+  );
+  scene.add(sky);
+
+  // ------------------------------------------------------------
+  // Ground
+  // ------------------------------------------------------------
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(300, 300),
+    new THREE.MeshStandardMaterial({
+      map: makeGroundTexture(),
+      roughness: 1,
+      metalness: 0
+    })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // ------------------------------------------------------------
+  // Giraffe
+  // ------------------------------------------------------------
+  const giraffe = new THREE.Group();
+  scene.add(giraffe);
+
+  // --- Body ---
+  const bodyGroup = new THREE.Group();
+  bodyGroup.position.set(0, 1.9, 0);
+  bodyGroup.scale.set(0.85, 1.15, 1);
+  giraffe.add(bodyGroup);
+
+  const bodyTube = makeTube(
+    [[0, 0, 0.95], [0, 0.05, 0.4], [0, 0, -0.2], [0, -0.05, -0.8], [0, -0.1, -1.25]],
+    [0.28, 0.5, 0.58, 0.52, 0.3],
+    { radialSegments: 20, tubularSegments: 48, material: skinMat, uRepeat: 2, vRepeat: 2.2 }
+  );
+  bodyGroup.add(bodyTube.mesh);
+
+  const capGeo = new THREE.SphereGeometry(1, 24, 16);
+
+  const capFront = new THREE.Mesh(capGeo, skinMat);
+  capFront.scale.setScalar(0.28);
+  capFront.position.set(0, 0, 0.95);
+  capFront.castShadow = true;
+  bodyGroup.add(capFront);
+
+  const capBack = new THREE.Mesh(capGeo, skinMat);
+  capBack.scale.setScalar(0.3);
+  capBack.position.set(0, -0.1, -1.25);
+  capBack.castShadow = true;
+  bodyGroup.add(capBack);
+
+  // --- Neck ---
+  const neckGroup = new THREE.Group();
+  neckGroup.position.set(0, 2.1, 0.65);
+  giraffe.add(neckGroup);
+
+  const neckTube = makeTube(
+    [[0, 0, 0], [0, 0.55, 0.12], [0, 1.1, 0.25], [0, 1.65, 0.33], [0, 2.1, 0.35]],
+    [0.31, 0.27, 0.23, 0.19, 0.16],
+    { radialSegments: 16, tubularSegments: 48, material: skinMat, uRepeat: 1.6, vRepeat: 2.5 }
+  );
+  neckGroup.add(neckTube.mesh);
+
+  const neckTopCap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), skinMat);
+  neckTopCap.position.set(0, 2.1, 0.35);
+  neckTopCap.castShadow = true;
+  neckGroup.add(neckTopCap);
+
+  // Mane along the back of the neck
+  const maneGeo = new THREE.ConeGeometry(0.035, 0.12, 5);
+  const maneCount = 18;
+
+  for (let i = 0; i < maneCount; i++) {
+    const t = 0.06 + 0.88 * (i / (maneCount - 1));
+    const p = neckTube.curve.getPointAt(t);
+    const tan = neckTube.curve.getTangentAt(t).normalize();
+    const d = new THREE.Vector3(0, tan.z, -tan.y).normalize();
+    const r = neckTube.radiusAt(t);
+
+    const tuft = new THREE.Mesh(maneGeo, darkMat);
+    tuft.position.copy(p).addScaledVector(d, r + 0.03);
+    tuft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    tuft.castShadow = true;
+    neckGroup.add(tuft);
+  }
+
+  // --- Head ---
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 2.1, 0.35);
+  neckGroup.add(headGroup);
+
+  const headTube = makeTube(
+    [[0, 0.05, -0.2], [0, 0.05, 0.1], [0, -0.02, 0.32], [0, -0.08, 0.5]],
+    [0.15, 0.17, 0.13, 0.09],
+    { radialSegments: 16, tubularSegments: 32, material: skinMat, uRepeat: 0.8, vRepeat: 1.2 }
+  );
+  headGroup.add(headTube.mesh);
+
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), skinMat);
+  skull.scale.set(0.16, 0.17, 0.2);
+  skull.position.set(0, 0.05, 0.05);
+  skull.castShadow = true;
+  headGroup.add(skull);
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), muzzleMat);
+  nose.scale.set(1, 0.9, 1.1);
+  nose.position.set(0, -0.09, 0.5);
+  nose.castShadow = true;
+  headGroup.add(nose);
+
+  // Eyes
+  const eyeGeo = new THREE.SphereGeometry(0.045, 12, 10);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    eye.position.set(s * 0.14, 0.08, 0.18);
+    eye.scale.set(1, 1, 0.8);
+    headGroup.add(eye);
+
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), glintMat);
+    glint.position.set(s * 0.165, 0.095, 0.205);
+    headGroup.add(glint);
+  }
+
+  // Ears
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), skinMat);
+    ear.scale.set(0.03, 0.09, 0.13);
+    ear.position.set(s * 0.15, 0.16, -0.02);
+    ear.rotation.z = -s * 0.4;
+    ear.rotation.x = -0.2;
+    ear.castShadow = true;
+    headGroup.add(ear);
+  }
+
+  // Ossicones
+  for (const s of [-1, 1]) {
+    const g = new THREE.Group();
+    g.position.set(s * 0.09, 0.18, 0.0);
+    g.rotation.z = -s * 0.15;
+    g.rotation.x = -0.1;
+
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.18, 8), skinMat);
+    stem.position.y = 0.09;
+    stem.castShadow = true;
+    g.add(stem);
+
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), darkMat);
+    knob.position.y = 0.19;
+    knob.castShadow = true;
+    g.add(knob);
+
+    headGroup.add(g);
+  }
+
+  // Nostrils & mouth
+  for (const s of [-1, 1]) {
+    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), darkMat);
+    nostril.position.set(s * 0.035, -0.09, 0.53);
+    headGroup.add(nostril);
+  }
+
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.012, 0.08), darkMat);
+  mouth.position.set(0, -0.14, 0.46);
+  headGroup.add(mouth);
+
+  // Mane on top of the head
+  for (let i = 0; i < 5; i++) {
+    const tuft = new THREE.Mesh(maneGeo, darkMat);
+    tuft.position.set(0, 0.2, -0.12 + i * 0.07);
+    tuft.rotation.x = -0.5;
+    tuft.scale.set(0.7, 0.7, 0.7);
+    tuft.castShadow = true;
+    headGroup.add(tuft);
+  }
+
+  // --- Legs ---
+  function makeLeg() {
+    const root = new THREE.Group();
+    const upperLen = 0.78;
+    const lowerLen = 0.68;
+    const hoofLen = 0.14;
+
+    const upper = makeTube(
+      [[0, 0, 0], [0, -0.35, 0.02], [0, -0.7, 0.03], [0, -upperLen, 0.02]],
+      [0.15, 0.12, 0.09, 0.08],
+      { radialSegments: 12, tubularSegments: 24, material: skinMat, uRepeat: 1, vRepeat: 2 }
+    ).mesh;
+    root.add(upper);
+
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), skinMat);
+    shoulder.castShadow = true;
+    root.add(shoulder);
+
+    const knee = new THREE.Group();
+    knee.position.set(0, -upperLen, 0.02);
+    root.add(knee);
+
+    const kneeBall = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), skinMat);
+    kneeBall.castShadow = true;
+    knee.add(kneeBall);
+
+    const lower = makeTube(
+      [[0, 0, 0], [0, -0.3, 0], [0, -0.55, 0], [0, -lowerLen, 0]],
+      [0.075, 0.065, 0.055, 0.055],
+      { radialSegments: 12, tubularSegments: 20, material: skinMat, uRepeat: 1, vRepeat: 2 }
+    ).mesh;
+    knee.add(lower);
+
+    const ankle = new THREE.Group();
+    ankle.position.set(0, -lowerLen, 0);
+    knee.add(ankle);
+
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, hoofLen, 12), hoofMat);
+    hoof.position.y = -hoofLen / 2;
+    hoof.castShadow = true;
+    ankle.add(hoof);
+
+    const hoofBottom = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), hoofMat);
+    hoofBottom.scale.set(1, 0.5, 1);
+    hoofBottom.position.y = -hoofLen;
+    hoofBottom.castShadow = true;
+    ankle.add(hoofBottom);
+
+    return { root, knee, ankle };
+  }
+
+  const legFL = makeLeg();
+  legFL.root.position.set(-0.33, 1.64, 0.82);
+  giraffe.add(legFL.root);
+
+  const legFR = makeLeg();
+  legFR.root.position.set(0.33, 1.64, 0.82);
+  giraffe.add(legFR.root);
+
+  const legHL = makeLeg();
+  legHL.root.position.set(-0.33, 1.64, -0.78);
+  giraffe.add(legHL.root);
+
+  const legHR = makeLeg();
+  legHR.root.position.set(0.33, 1.64, -0.78);
+  giraffe.add(legHR.root);
+
+  // Lateral sequence walk: +x hind → +x front → -x hind → -x front
+  const legs = [
+    { leg: legHR, phase: 0.00 },
+    { leg: legFR, phase: 0.25 },
+    { leg: legHL, phase: 0.50 },
+    { leg: legFL, phase: 0.75 }
+  ];
+
+  // --- Tail ---
+  const tailGroup = new THREE.Group();
+  tailGroup.position.set(0, 1.78, -1.25);
+  giraffe.add(tailGroup);
+
+  const tailTube = makeTube(
+    [[0, 0, 0], [0, -0.35, -0.05], [0, -0.7, -0.1], [0, -0.95, -0.15]],
+    [0.045, 0.035, 0.03, 0.025],
+    { radialSegments: 8, tubularSegments: 16, material: skinMat, uRepeat: 0.5, vRepeat: 1 }
+  );
+  tailGroup.add(tailTube.mesh);
+
+  const tailTuft = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), darkMat);
+  tailTuft.scale.set(1, 1.6, 1);
+  tailTuft.position.set(0, -0.98, -0.16);
+  tailTuft.castShadow = true;
+  tailGroup.add(tailTuft);
+
+  // ------------------------------------------------------------
+  // Environment details
+  // ------------------------------------------------------------
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: srgb(0x7a6a58),
+    roughness: 0.95,
+    flatShading: true
+  });
+
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 3 + Math.random() * 30;
+    const s = rand(0.08, 0.35);
+
+    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), rockMat);
+    rock.scale.set(s * rand(0.8, 1.5), s * rand(0.5, 1), s * rand(0.8, 1.5));
+    rock.position.set(Math.cos(a) * r, s * 0.3, Math.sin(a) * r);
+    rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    scene.add(rock);
+  }
+
+  const grassMat = new THREE.MeshStandardMaterial({
+    color: srgb(0x6a7a3a),
+    roughness: 1
+  });
+  const grassGeo = new THREE.ConeGeometry(0.05, 0.35, 4);
+
+  for (let i = 0; i < 130; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 2 + Math.random() * 40;
+
+    const g = new THREE.Mesh(grassGeo, grassMat);
+    g.position.set(Math.cos(a) * r, 0.17, Math.sin(a) * r);
+    g.rotation.y = Math.random() * Math.PI;
+    g.rotation.z = rand(-0.2, 0.2);
+    g.scale.setScalar(rand(0.5, 1.2));
+    scene.add(g);
+  }
+
+  function makeAcacia() {
+    const g = new THREE.Group();
+    const trunkMat = new THREE.MeshStandardMaterial({
+      color: srgb(0x5a4632),
+      roughness: 1
+    });
+    const canopyMat = new THREE.MeshStandardMaterial({
+      color: srgb(0x4a5a2a),
+      roughness: 1
+    });
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.3, 3.5, 6), trunkMat);
+    trunk.position.y = 1.75;
+    trunk.castShadow = true;
+    g.add(trunk);
+
+    for (let i = 0; i < 3; i++) {
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 1.8, 5), trunkMat);
+      br.position.set(rand(-0.4, 0.4), 3.0, rand(-0.4, 0.4));
+      br.rotation.z = rand(-0.8, 0.8);
+      br.rotation.x = rand(-0.8, 0.8);
+      br.castShadow = true;
+      g.add(br);
+    }
+
+    const c1 = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), canopyMat);
+    c1.scale.set(2.5, 0.5, 2.0);
+    c1.position.y = 4.2;
+    c1.castShadow = true;
+    g.add(c1);
+
+    const c2 = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), canopyMat);
+    c2.scale.set(1.8, 0.4, 1.5);
+    c2.position.set(0.8, 4.0, -0.5);
+    c2.castShadow = true;
+    g.add(c2);
+
+    return g;
+  }
+
+  for (let i = 0; i < 9; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 25 + Math.random() * 45;
+    const tree = makeAcacia();
+    tree.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    tree.scale.setScalar(rand(1.4, 2.4));
+    tree.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(tree);
+  }
+
+  // ------------------------------------------------------------
+  // Camera interaction
+  // ------------------------------------------------------------
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    lastInteract = performance.now();
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    camTheta -= dx * 0.005;
+    camPhi -= dy * 0.005;
+    lastInteract = performance.now();
+  });
+
+  window.addEventListener('pointerup', () => { dragging = false; });
+
+  renderer.domElement.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    camDist *= (1 + e.deltaY * 0.001);
+    lastInteract = performance.now();
+  }, { passive: false });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ------------------------------------------------------------
+  // Animation
+  // ------------------------------------------------------------
+  const clock = new THREE.Clock();
+  let walkPhase = 0;
+  const WALK_SPEED = 3.0;
+
+  function animate() {
+    requestAnimationFrame(animate);
+
+    const dt = Math.min(clock.getDelta(), 0.05);
+    walkPhase += dt * WALK_SPEED;
+
+    // Legs
+    for (const item of legs) {
+      const ph = walkPhase + item.phase * Math.PI * 2;
+      const hip = -0.32 * Math.sin(ph);
+      const lift = Math.max(0, Math.cos(ph));
+      const knee = 0.05 + 0.55 * Math.pow(lift, 1.5);
+
+      item.leg.root.rotation.x = hip;
+      item.leg.knee.rotation.x = knee;
+      item.leg.ankle.rotation.x = -(hip + knee) * 0.85;
+    }
+
+    // Body, neck, head and tail motion
+    bodyGroup.rotation.x = 0.015 * Math.sin(walkPhase * 2);
+    bodyGroup.rotation.z = 0.012 * Math.sin(walkPhase);
+    neckGroup.rotation.x = 0.025 * Math.sin(walkPhase + 0.8);
+    neckGroup.rotation.z = -0.015 * Math.sin(walkPhase);
+    headGroup.rotation.x = 0.02 * Math.sin(walkPhase * 2 + 1.2);
+    headGroup.rotation.y = 0.04 * Math.sin(walkPhase + 0.4);
+    tailGroup.rotation.y = 0.2 * Math.sin(walkPhase * 0.7);
+    tailGroup.rotation.x = 0.08 * Math.sin(walkPhase * 1.1 + 0.5);
+
+    // Idle camera orbit
+    if (!dragging && performance.now() - lastInteract > 3000) {
+      camTheta += 0.06 * dt;
+    }
+    updateCamera();
+
+    renderer.render(scene, camera);
+  }
+
+  animate();
+})();
+}
+</script>
+</body>
+</html>

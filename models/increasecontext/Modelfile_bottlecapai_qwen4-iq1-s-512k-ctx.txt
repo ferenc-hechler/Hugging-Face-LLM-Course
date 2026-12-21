@@ -1,0 +1,3 @@
+FROM bottlecapai/thinkingcap-qwen4:35b-a3b-iq1_S
+PARAMETER num_predict -1
+PARAMETER num_ctx 524288
