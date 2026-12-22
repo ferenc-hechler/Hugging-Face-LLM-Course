@@ -17,6 +17,7 @@ Models which fit now in 100% GPU (Intal Arc Pro B60)
 * gemma4-26b-256k-ctx       (90 Token/s) 256k context [gemma4:26b]
 * qwen3.8:27b
 * qwen3-coder:30b           (80 Token/s)  32k context (can be increased)
+* mistral5-nano-95b-a7b-64k-ctx (20 Token/s) 64k context [mistral-5-nano:95b-a7b]
 
 llama.cpp
 
